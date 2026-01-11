@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>ESCAPE GAME</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+ <link rel="icon" href="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTqJhEuOnFJydAJFDBD6uVs57euKT382WJOnw&s" sizes="16×16" type="image/png" />  
+<style>
+body{margin:0;background:#020617;color:#fff;font-family:system-ui;text-align:center}
+#game{max-width:1100px;margin:auto}
+#top{display:flex;justify-content:space-between;align-items:center;padding:10px}
+#map{display:grid;gap:4px}
+.cell{
+ border:1px solid #334155;padding:8px;border-radius:6px;
+ font-size:12px;min-height:36px
+}
+.current{background:#22c55e;color:#000;font-weight:bold}
+.empty{background:#020617}
+.locked{background:#1e293b}
+#room,#log,#items{
+ background:#020617;border:1px solid #334155;border-radius:10px;
+ padding:10px;margin:10px
+}
+.item{
+ display:inline-block;background:#22c55e;color:#000;
+ padding:4px 8px;border-radius:6px;margin:4px;
+ cursor:pointer;font-size:13px
+}
+.hidden{display:none}
+input,button{padding:6px;border-radius:6px;border:none}
+button{background:#22c55e;cursor:pointer}
+footer {
+           padding: 30px;
+           text-align: center;
+           font-size: 0.85rem;
+           color: rgba(255,255,255,0.5);
+           border-top: 1px solid rgba(255,255,255,0.1);
+           margin-top: 60px;
+       }
+       
+</style>
+</head>
+<body>
+
+<h1>ESCAPE GAME</h1>
+
+<div id="game">
+<div id="top">
+ <div>Stage 1 | ⏱ <span id="time">0</span>s</div>
+ <div id="map"></div>
+ <button onclick="resetGame()">🔄 Reset</button>
+</div>
+
+<div id="room"></div>
+<div id="log">矢印キーで移動 / Eで調査</div>
+
+<div id="items">
+ <b>📦 所持アイテム（クリックで使用）</b>
+ <div id="itemList">なし</div>
+</div>
+
+<div id="keypad" class="hidden">
+ <input id="code" placeholder="暗証番号">
+ <button onclick="unlock()">解除</button>
+</div>
+</div>
+       <footer>
+       © 2025 STAR CORPORATION - All Rights Reserved.
+   </footer>
+<script>
+// ===== マップ（6x6）=====
+const mapData=[
+ ["研究室","EMPTY","EMPTY","配電室","EMPTY","倉庫"],
+ ["EMPTY","通路","EMPTY","通路","EMPTY","EMPTY"],
+ ["EMPTY","書斎","EMPTY","制御室","EMPTY","EMPTY"],
+ ["EMPTY","EMPTY","EMPTY","通路","EMPTY","EMPTY"],
+ ["倉庫","EMPTY","EMPTY","EMPTY","EMPTY","EMPTY"],
+ ["EMPTY","霊安室","EMPTY","EMPTY","EMPTY","脱出口"]
+];
+
+let x=0,y=0,time=0,gameOver=false;
+let timer=setInterval(()=>{if(!gameOver){time++;timeEl.textContent=time}},1000);
+
+// ===== 状態 =====
+let items=[];
+let flags={memo:false,key:false,power:false,control:false};
+const codeAns=[rand(1,9),rand(1,9),rand(1,9)].join("");
+
+// ===== DOM =====
+const mapEl=document.getElementById("map");
+const roomEl=document.getElementById("room");
+const logEl=document.getElementById("log");
+const itemList=document.getElementById("itemList");
+const keypad=document.getElementById("keypad");
+const code=document.getElementById("code");
+const timeEl=document.getElementById("time");
+
+// ===== 初期化 =====
+mapEl.style.gridTemplateColumns="repeat(6,1fr)";
+updateUI();
+
+// ===== 表示 =====
+function updateUI(){
+ drawMap();
+ const here=mapData[y][x];
+ roomEl.textContent="現在地："+(here==="EMPTY"?"何もない部屋":here);
+ renderItems();
+}
+function drawMap(){
+ mapEl.innerHTML="";
+ mapData.forEach((row,yy)=>{
+  row.forEach((name,xx)=>{
+   const d=document.createElement("div");
+   d.className="cell";
+   d.textContent=name==="EMPTY"?"":name;
+   if(name==="脱出口"&&!flags.control)d.classList.add("locked");
+   if(xx===x && yy===y)d.classList.add("current");
+   mapEl.appendChild(d);
+  });
+ });
+}
+function log(m){logEl.textContent=m}
+
+// ===== アイテム表示 =====
+function renderItems(){
+ itemList.innerHTML="";
+ if(items.length===0){itemList.textContent="なし";return;}
+ items.forEach(it=>{
+  const d=document.createElement("div");
+  d.className="item";
+  d.textContent=it;
+  d.onclick=()=>useItem(it);
+  itemList.appendChild(d);
+ });
+}
+
+// ===== アイテム使用 =====
+function useItem(item){
+ if(item==="📄 メモ"){
+  log(`メモ：暗証番号は「${codeAns}」の3桁だ`);
+ }
+ if(item==="🔑 鍵"){
+  log("鍵を持っている。脱出口で使えそうだ");
+ }
+}
+
+// ===== 調査 =====
+function search(){
+ if(gameOver)return;
+ const here=mapData[y][x];
+
+ if(here==="研究室"&&!flags.memo){
+  flags.memo=true;items.push("📄 メモ");
+  log("メモを入手した");
+ }
+ else if(here==="書斎"&&!flags.key){
+  flags.key=true;items.push("🔑 鍵");
+  log("鍵を手に入れた");
+ }
+ else if(here==="配電室"&&!flags.power){
+  flags.power=true;
+  log("🔌 電源を入れた");
+ }
+ else if(here==="制御室"&&flags.power&&!flags.control){
+  flags.control=true;
+  log("制御装置が起動した");
+ }
+ else if(here==="霊安室"){
+    log("あなたは触れてはいけないところに触れてしまった...");
+    setTimeout(resetgame, 3000);
+    }
+ else if(here==="脱出口"){
+  if(!flags.control)return log("制御装置が動いていない");
+  if(!items.includes("🔑 鍵"))return log("鍵が必要だ");
+  keypad.classList.remove("hidden");
+  log("キーパッドが現れた");
+ }
+ else log("何も見つからなかった");
+ updateUI();
+}
+
+// ===== 解除 =====
+function unlock(){
+ if(code.value===codeAns){
+  gameOver=true;
+  clearInterval(timer);
+  log(`🎉 脱出成功！ ${time}秒`);
+  keypad.classList.add("hidden");
+ }else log("暗証番号が違う");
+}
+
+// ===== 操作 =====
+document.addEventListener("keydown",e=>{
+ if(gameOver)return;
+ if(e.key==="ArrowUp"&&y>0)y--;
+ if(e.key==="ArrowDown"&&y<5)y++;
+ if(e.key==="ArrowLeft"&&x>0)x--;
+ if(e.key==="ArrowRight"&&x<5)x++;
+ if(e.key.toLowerCase()==="e")search();
+ if(e.key==="Enter"&&!keypad.classList.contains("hidden"))unlock();
+ updateUI();
+});
+
+// ===== リセット =====
+function resetGame(){
+ if(!confirm("最初からやり直しますか？"))return;
+ location.reload();
+}
+function resetgame(){
+ location.reload();
+}
+
+// ===== util =====
+function rand(a,b){return Math.floor(Math.random()*(b-a+1))+a}
+</script>
+</body>
+</html>
