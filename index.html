@@ -27,8 +27,8 @@ body{margin:0;background:#020617;color:#fff;font-family:system-ui;text-align:cen
  cursor:pointer;font-size:13px
 }
 .hidden{display:none}
-input,button{padding:6px;border-radius:6px;border:none}
-button{background:#22c55e;cursor:pointer}
+input{padding:6px;border-radius:6px;border:none}
+button{background:#22c55e;cursor:not-allowed; padding:10px 20px;border-radius:6px;border:none}
 footer {
            padding: 30px;
            text-align: center;
@@ -64,9 +64,6 @@ footer {
  <button onclick="unlock()">解除</button>
 </div>
 </div>
-       <footer>
-       © 2025 STAR CORPORATION - All Rights Reserved.
-   </footer>
 <script>
 // ===== マップ（6x6）=====
 const mapData=[
@@ -140,7 +137,7 @@ function useItem(item){
   log(`メモ：暗証番号は「${codeAns}」の3桁だ`);
  }
  if(item==="🔑 鍵"){
-  log("鍵を持っている。脱出口で使えそうだ");
+  log("鍵を持っている。どこかで使えそうだ");
  }
 }
 
@@ -167,7 +164,8 @@ function search(){
  }
  else if(here==="霊安室"){
     log("あなたは触れてはいけないところに触れてしまった...");
-    setTimeout(resetgame, 3000);
+    setTimeout(r, 3000); 
+    setTimeout(resetgame, 3000); 
     }
  else if(here==="脱出口"){
   if(!flags.control)return log("制御装置が動いていない");
@@ -208,6 +206,9 @@ function resetGame(){
 }
 function resetgame(){
  location.reload();
+}
+function r(){
+    window.alert("ゲームを初期化します。");
 }
 
 // ===== util =====
